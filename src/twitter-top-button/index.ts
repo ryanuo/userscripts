@@ -1,136 +1,223 @@
-const BUTTON_ID = 'tm-back-to-top-btn-ryanuo'
-const SCROLL_THRESHOLD = 300
+const CONFIG = {
+  buttonId: 'tm-back-to-top-btn-ryanuo',
+  threshold: 350,
+  top: 90,
+}
 
-const style = `
-    #${BUTTON_ID} {
+if (!document.getElementById(CONFIG.buttonId)) {
+  const style = document.createElement('style')
+
+  style.textContent = `
+    #${CONFIG.buttonId} {
       position: fixed;
-      right: 20px;
-      bottom: 28px;
+      top: ${CONFIG.top}px;
+      left: 50%;
       z-index: 999999;
-      width: 46px;
-      height: 46px;
-      border-radius: 999px;
-      box-shadow: 0 8px 20px rgba(0,0,0,0.2);
-      background: linear-gradient(135deg,#1d9bf0 0%,#0b7cd6 100%);
-      color: white;
       display: flex;
       align-items: center;
       justify-content: center;
+      gap: 7px;
+      height: 36px;
+      padding: 0 17px;
+      border: 1px solid rgba(255,255,255,.12);
+      border-radius: 20px;
+      background: rgba(15, 20, 25, .94);
+      color: #E7E9EA;
+      font-size: 13px;
+      font-weight: 600;
+      font-family: inherit;
+      white-space: nowrap;
+      box-shadow: 0 4px 16px rgba(0,0,0,.28);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
       cursor: pointer;
-      opacity: 0;
-      transform: translateY(10px) scale(0.98);
-      transition: opacity 200ms ease, transform 200ms ease;
-      font-size: 20px;
       user-select: none;
+      outline: none;
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+      transform: translate(-50%, -8px);
+      transition:
+        opacity .2s ease,
+        transform .2s ease,
+        background .2s ease,
+        visibility .2s ease;
     }
-    #${BUTTON_ID}.visible {
+
+    #${CONFIG.buttonId}.visible {
       opacity: 1;
-      transform: translateY(0) scale(1);
+      visibility: visible;
+      pointer-events: auto;
+      transform: translate(-50%, 0);
     }
-    #${BUTTON_ID}:hover {
-      box-shadow: 0 12px 28px rgba(0,0,0,0.3);
-      transform: translateY(-2px) scale(1.02);
+
+    #${CONFIG.buttonId}:hover {
+      background: #272C30;
+      border-color: rgba(255,255,255,.24);
+      color: #FFFFFF;
+      box-shadow: 0 5px 18px rgba(0,0,0,.4);
     }
-    #${BUTTON_ID}.hidden-for-input {
-      opacity: 0.4;
+
+    #${CONFIG.buttonId}:active {
+      transform: translate(-50%, 0) scale(.96);
     }
-    /* small screens */
-    @media (max-width:480px){
-      #${BUTTON_ID} { right: 12px; bottom: 20px; width:42px; height:42px; font-size:18px; }
+
+    #${CONFIG.buttonId} svg {
+      width: 16px;
+      height: 16px;
+      flex-shrink: 0;
+      stroke: currentColor;
+      stroke-width: 2.2;
+      fill: none;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+
+    #${CONFIG.buttonId}:focus-visible {
+      outline: 2px solid #71767B;
+      outline-offset: 3px;
+    }
+
+    @media (max-width: 600px) {
+      #${CONFIG.buttonId} {
+        height: 34px;
+        padding: 0 14px;
+        font-size: 12px;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      #${CONFIG.buttonId} {
+        transition: none;
+      }
     }
   `
 
-function injectStyle(cssText: string): void {
-  const s = document.createElement('style')
-  s.setAttribute('type', 'text/css')
-  s.textContent = cssText
-  document.head.appendChild(s)
-}
+  document.head.appendChild(style)
 
-function createButton(): HTMLDivElement {
-  const existBtn = document.getElementById(BUTTON_ID)
-  if (existBtn)
-    return existBtn as HTMLDivElement
+  const button = document.createElement('button')
+  button.id = CONFIG.buttonId
+  button.type = 'button'
+  button.setAttribute('aria-label', '回到顶部')
+  button.title = '回到顶部 (T / Home)'
+  button.innerHTML = `
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M12 19V5"></path>
+      <path d="m5 12 7-7 7 7"></path>
+    </svg>
+    <span>回到顶部</span>
+  `
+  document.body.appendChild(button)
 
-  const btn = document.createElement('div')
-  btn.id = BUTTON_ID
-  btn.setAttribute('role', 'button')
-  btn.setAttribute('aria-label', '回到顶部 (按 T)')
-  btn.title = '回到顶部 (按 T)'
-  btn.innerHTML = '↑' // 简单箭头，也可以换成 svg
-  btn.addEventListener('click', scrollToTop)
-  document.body.appendChild(btn)
-  return btn
-}
+  function getPrimaryColumn(): HTMLElement | null {
+    return document.querySelector<HTMLElement>(
+      '[data-testid="primaryColumn"]',
+    ) || document.querySelector<HTMLElement>('main[role="main"]')
+  }
 
-function scrollToTop(): void {
-  window.scrollTo({ top: 0, behavior: 'smooth' })
-}
+  function updatePosition(): void {
+    const column = getPrimaryColumn()
+    if (!column)
+      return
 
-function shouldShowButton(): boolean {
-  return window.scrollY > SCROLL_THRESHOLD
-}
+    const rect = column.getBoundingClientRect()
+    if (rect.width > 0)
+      button.style.left = `${rect.left + rect.width / 2}px`
+  }
 
-function updateButtonVisibility(btn: HTMLDivElement): void {
-  if (shouldShowButton())
-    btn.classList.add('visible')
-  else btn.classList.remove('visible')
-}
+  function getScrollPosition(): number {
+    const column = getPrimaryColumn()
+    let position = Math.max(
+      window.scrollY || 0,
+      document.documentElement.scrollTop || 0,
+      document.body.scrollTop || 0,
+    )
 
-function isTypingInInput(): boolean {
-  const active = document.activeElement as HTMLElement | null
-  if (!active)
-    return false
-  const tag = active.tagName.toLowerCase()
-  return tag === 'input' || tag === 'textarea' || active.isContentEditable
-}
-
-function setupKeyboardShortcuts(_btn: HTMLDivElement): void {
-  window.addEventListener('keydown', (e) => {
-    if ((e.key === 't' || e.key === 'T') && !isTypingInInput()) {
-      e.preventDefault()
-      scrollToTop()
+    let element = column
+    while (element && element !== document.body) {
+      if (element.scrollHeight > element.clientHeight + 1) {
+        const overflow = getComputedStyle(element).overflowY
+        if (overflow === 'auto' || overflow === 'scroll')
+          position = Math.max(position, element.scrollTop)
+      }
+      element = element.parentElement
     }
-  })
-}
 
-function init(): void {
-  injectStyle(style)
-  let btn = createButton()
-  updateButtonVisibility(btn)
+    return position
+  }
+
+  function updateVisibility(): void {
+    button.classList.toggle('visible', getScrollPosition() > CONFIG.threshold)
+  }
 
   let ticking = false
-  window.addEventListener('scroll', () => {
-    if (!ticking) {
-      window.requestAnimationFrame(() => {
-        updateButtonVisibility(btn)
-        ticking = false
-      })
-      ticking = true
+  function onScroll(): void {
+    if (ticking)
+      return
+
+    ticking = true
+    requestAnimationFrame(() => {
+      updateVisibility()
+      updatePosition()
+      ticking = false
+    })
+  }
+
+  function scrollToTop(): void {
+    const column = getPrimaryColumn()
+
+    window.scrollTo({ top: 0, behavior: 'smooth' })
+    document.documentElement.scrollTo({ top: 0, behavior: 'smooth' })
+
+    let element = column
+    while (element && element !== document.body) {
+      if (element.scrollHeight > element.clientHeight + 1) {
+        const overflow = getComputedStyle(element).overflowY
+        if (overflow === 'auto' || overflow === 'scroll')
+          element.scrollTo({ top: 0, behavior: 'smooth' })
+      }
+      element = element.parentElement
     }
-  }, { passive: true })
+  }
 
-  document.addEventListener('focusin', () => {
-    btn.classList.toggle('hidden-for-input', isTypingInInput())
+  button.addEventListener('click', scrollToTop)
+
+  function isTyping(): boolean {
+    const active = document.activeElement
+    if (!(active instanceof HTMLElement))
+      return false
+
+    return active.matches('input, textarea, select')
+      || active.isContentEditable
+      || !!active.closest('[contenteditable="true"]')
+  }
+
+  document.addEventListener('keydown', (event) => {
+    if (event.defaultPrevented || event.repeat)
+      return
+    if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey)
+      return
+    if (isTyping())
+      return
+    if (event.key !== 't' && event.key !== 'T' && event.key !== 'Home')
+      return
+    if (getScrollPosition() <= 0)
+      return
+
+    event.preventDefault()
+    scrollToTop()
   })
-  document.addEventListener('focusout', () => {
-    btn.classList.toggle('hidden-for-input', isTypingInInput())
+
+  window.addEventListener('scroll', onScroll, { passive: true })
+  document.addEventListener('scroll', onScroll, { passive: true, capture: true })
+  window.addEventListener('resize', onScroll, { passive: true })
+
+  const observer = new MutationObserver(() => {
+    updatePosition()
+    updateVisibility()
   })
+  observer.observe(document.body, { childList: true, subtree: true })
 
-  setupKeyboardShortcuts(btn)
-
-  const mo = new MutationObserver(() => {
-    if (!document.getElementById(BUTTON_ID)) {
-      btn = createButton()
-      setupKeyboardShortcuts(btn)
-    }
-  })
-  mo.observe(document.documentElement || document.body, { childList: true, subtree: true })
-}
-
-if (document.readyState === 'loading') {
-  document.addEventListener('DOMContentLoaded', init)
-}
-else {
-  init()
+  updatePosition()
+  updateVisibility()
 }
