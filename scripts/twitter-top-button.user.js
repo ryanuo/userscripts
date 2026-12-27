@@ -14,71 +14,15 @@
 // ==/UserScript==
 
 (() => {
-  'use strict'
-  const CONFIG = {
-    buttonId: 'tm-back-to-top-btn-ryanuo',
-    threshold: 350,
-    top: 90,
-  }
-  if (!document.getElementById(CONFIG.buttonId)) {
-    const getPrimaryColumn2 = function () {
-      return document.querySelector(
-        '[data-testid="primaryColumn"]',
-      ) || document.querySelector('main[role="main"]')
-    }; const updatePosition2 = function () {
-      const column = getPrimaryColumn2()
-      if (!column)
-        return
-      const rect = column.getBoundingClientRect()
-      if (rect.width > 0)
-        button.style.left = `${rect.left + rect.width / 2}px`
-    }; const getScrollPosition2 = function () {
-      const column = getPrimaryColumn2()
-      let position = Math.max(
-        window.scrollY || 0,
-        document.documentElement.scrollTop || 0,
-        document.body.scrollTop || 0,
-      )
-      let element = column
-      while (element && element !== document.body) {
-        if (element.scrollHeight > element.clientHeight + 1) {
-          const overflow = getComputedStyle(element).overflowY
-          if (overflow === 'auto' || overflow === 'scroll')
-            position = Math.max(position, element.scrollTop)
-        }
-        element = element.parentElement
-      }
-      return position
-    }; const updateVisibility2 = function () {
-      button.classList.toggle('visible', getScrollPosition2() > CONFIG.threshold)
-    }; const onScroll2 = function () {
-      if (ticking)
-        return
-      ticking = true
-      requestAnimationFrame(() => {
-        updateVisibility2()
-        updatePosition2()
-        ticking = false
-      })
-    }; const scrollToTop2 = function () {
-      const column = getPrimaryColumn2()
-      window.scrollTo({ top: 0, behavior: 'smooth' })
-      document.documentElement.scrollTo({ top: 0, behavior: 'smooth' })
-      let element = column
-      while (element && element !== document.body) {
-        if (element.scrollHeight > element.clientHeight + 1) {
-          const overflow = getComputedStyle(element).overflowY
-          if (overflow === 'auto' || overflow === 'scroll')
-            element.scrollTo({ top: 0, behavior: 'smooth' })
-        }
-        element = element.parentElement
-      }
-    }; const isTyping2 = function () {
-      const active = document.activeElement
-      if (!(active instanceof HTMLElement))
-        return false
-      return active.matches('input, textarea, select') || active.isContentEditable || !!active.closest('[contenteditable="true"]')
+  'use strict';
+  (() => {
+    const CONFIG = {
+      buttonId: 'tm-back-to-top-btn-ryanuo',
+      threshold: 350,
+      top: 90,
     }
+    if (document.getElementById(CONFIG.buttonId))
+      return
     const style = document.createElement('style')
     style.textContent = `
     #${CONFIG.buttonId} {
@@ -179,31 +123,95 @@
     <span>回到顶部</span>
   `
     document.body.appendChild(button)
+    function getPrimaryColumn() {
+      return document.querySelector(
+        '[data-testid="primaryColumn"]',
+      ) || document.querySelector('main[role="main"]')
+    }
+    function updatePosition() {
+      const column = getPrimaryColumn()
+      if (!column)
+        return
+      const rect = column.getBoundingClientRect()
+      if (rect.width > 0)
+        button.style.left = `${rect.left + rect.width / 2}px`
+    }
+    function getScrollPosition() {
+      const column = getPrimaryColumn()
+      let position = Math.max(
+        window.scrollY || 0,
+        document.documentElement.scrollTop || 0,
+        document.body.scrollTop || 0,
+      )
+      let element = column
+      while (element && element !== document.body) {
+        if (element.scrollHeight > element.clientHeight + 1) {
+          const overflow = getComputedStyle(element).overflowY
+          if (overflow === 'auto' || overflow === 'scroll')
+            position = Math.max(position, element.scrollTop)
+        }
+        element = element.parentElement
+      }
+      return position
+    }
+    function updateVisibility() {
+      button.classList.toggle('visible', getScrollPosition() > CONFIG.threshold)
+    }
     let ticking = false
-    button.addEventListener('click', scrollToTop2)
+    function onScroll() {
+      if (ticking)
+        return
+      ticking = true
+      requestAnimationFrame(() => {
+        updateVisibility()
+        updatePosition()
+        ticking = false
+      })
+    }
+    function scrollToTop() {
+      const column = getPrimaryColumn()
+      window.scrollTo({ top: 0, behavior: 'smooth' })
+      document.documentElement.scrollTo({ top: 0, behavior: 'smooth' })
+      let element = column
+      while (element && element !== document.body) {
+        if (element.scrollHeight > element.clientHeight + 1) {
+          const overflow = getComputedStyle(element).overflowY
+          if (overflow === 'auto' || overflow === 'scroll')
+            element.scrollTo({ top: 0, behavior: 'smooth' })
+        }
+        element = element.parentElement
+      }
+    }
+    button.addEventListener('click', scrollToTop)
+    function isTyping() {
+      const active = document.activeElement
+      if (!(active instanceof HTMLElement))
+        return false
+      return active.matches('input, textarea, select') || active.isContentEditable || !!active.closest('[contenteditable="true"]')
+    }
     document.addEventListener('keydown', (event) => {
       if (event.defaultPrevented || event.repeat)
         return
       if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey)
         return
-      if (isTyping2())
+      if (isTyping())
         return
       if (event.key !== 't' && event.key !== 'T' && event.key !== 'Home')
         return
-      if (getScrollPosition2() <= 0)
+      if (getScrollPosition() <= 0)
         return
       event.preventDefault()
-      scrollToTop2()
+      scrollToTop()
     })
-    window.addEventListener('scroll', onScroll2, { passive: true })
-    document.addEventListener('scroll', onScroll2, { passive: true, capture: true })
-    window.addEventListener('resize', onScroll2, { passive: true })
+    window.addEventListener('scroll', onScroll, { passive: true })
+    document.addEventListener('scroll', onScroll, { passive: true, capture: true })
+    window.addEventListener('resize', onScroll, { passive: true })
     const observer = new MutationObserver(() => {
-      updatePosition2()
-      updateVisibility2()
+      updatePosition()
+      updateVisibility()
     })
     observer.observe(document.body, { childList: true, subtree: true })
-    updatePosition2()
-    updateVisibility2()
-  }
+    updatePosition()
+    updateVisibility()
+  })()
 })()

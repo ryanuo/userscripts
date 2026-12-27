@@ -1,10 +1,14 @@
-const CONFIG = {
-  buttonId: 'tm-back-to-top-btn-ryanuo',
-  threshold: 350,
-  top: 90,
-}
+(() => {
+  'use strict'
 
-if (!document.getElementById(CONFIG.buttonId)) {
+  const CONFIG = {
+    buttonId: 'tm-back-to-top-btn-ryanuo',
+    threshold: 350,
+    top: 90,
+  }
+
+  if (document.getElementById(CONFIG.buttonId))
+    return
   const style = document.createElement('style')
 
   style.textContent = `
@@ -220,4 +224,4 @@ if (!document.getElementById(CONFIG.buttonId)) {
 
   updatePosition()
   updateVisibility()
-}
+})()
