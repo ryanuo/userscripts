@@ -1,139 +1,348 @@
 // ==UserScript==
-// @name Twitter / X 回到顶部按钮
-// @namespace twitter-top-button
-// @version 1.0.1
-// @description 在 Twitter / X 页面添加回到顶部按钮，支持快捷键 T
-// @author ryanuo
-// @match https://twitter.com/*
-// @match https://x.com/*
-// @grant none
-// @run-at document-idle
-// @license apache-2.0
-// @updateURL https://raw.githubusercontent.com/ryanuo/userscripts/main/scripts/twitter-top-button.user.js
-// @downloadURL https://raw.githubusercontent.com/ryanuo/userscripts/main/scripts/twitter-top-button.user.js
+// @name         X / Twitter - Back to Top
+// @namespace    twitter-top-button
+// @version      2.2.0
+// @description  X 时间线顶部居中黑色悬浮回顶按钮
+// @author       ryanuo
+// @match        https://twitter.com/*
+// @match        https://x.com/*
+// @grant        none
+// @run-at       document-idle
+// @license      Apache-2.0
 // ==/UserScript==
 
 (() => {
-  'use strict'
-  const BUTTON_ID = 'tm-back-to-top-btn-ryanuo'
-  const SCROLL_THRESHOLD = 300
-  const style = `
-    #${BUTTON_ID} {
-      position: fixed;
-      right: 20px;
-      bottom: 28px;
-      z-index: 999999;
-      width: 46px;
-      height: 46px;
-      border-radius: 999px;
-      box-shadow: 0 8px 20px rgba(0,0,0,0.2);
-      background: linear-gradient(135deg,#1d9bf0 0%,#0b7cd6 100%);
-      color: white;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      cursor: pointer;
-      opacity: 0;
-      transform: translateY(10px) scale(0.98);
-      transition: opacity 200ms ease, transform 200ms ease;
-      font-size: 20px;
-      user-select: none;
+    'use strict';
+
+    const CONFIG = {
+        buttonId: 'tm-back-to-top-btn-ryanuo',
+        threshold: 350,
+        top: 90,
+    };
+
+    // 防止重复初始化
+    if (document.getElementById(CONFIG.buttonId)) return;
+
+    // ==============================
+    // 1. CSS 样式
+    // ==============================
+
+    const style = document.createElement('style');
+
+    style.textContent = `
+        #${CONFIG.buttonId} {
+            position: fixed;
+            top: ${CONFIG.top}px;
+            left: 50%;
+            z-index: 999999;
+
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 7px;
+
+            height: 36px;
+            padding: 0 17px;
+
+            border: 1px solid rgba(255,255,255,.12);
+            border-radius: 20px;
+
+            background: rgba(15, 20, 25, .94);
+            color: #E7E9EA;
+
+            font-size: 13px;
+            font-weight: 600;
+            font-family: inherit;
+            white-space: nowrap;
+
+            box-shadow: 0 4px 16px rgba(0,0,0,.28);
+
+            backdrop-filter: blur(14px);
+            -webkit-backdrop-filter: blur(14px);
+
+            cursor: pointer;
+            user-select: none;
+            outline: none;
+
+            opacity: 0;
+            visibility: hidden;
+            pointer-events: none;
+
+            transform: translate(-50%, -8px);
+
+            transition:
+                opacity .2s ease,
+                transform .2s ease,
+                background .2s ease,
+                visibility .2s ease;
+        }
+
+        #${CONFIG.buttonId}.visible {
+            opacity: 1;
+            visibility: visible;
+            pointer-events: auto;
+            transform: translate(-50%, 0);
+        }
+
+        #${CONFIG.buttonId}:hover {
+            background: #272C30;
+            border-color: rgba(255,255,255,.24);
+            color: #FFFFFF;
+            box-shadow: 0 5px 18px rgba(0,0,0,.4);
+        }
+
+        #${CONFIG.buttonId}:active {
+            transform: translate(-50%, 0) scale(.96);
+        }
+
+        #${CONFIG.buttonId} svg {
+            width: 16px;
+            height: 16px;
+            flex-shrink: 0;
+            stroke: currentColor;
+            stroke-width: 2.2;
+            fill: none;
+            stroke-linecap: round;
+            stroke-linejoin: round;
+        }
+
+        #${CONFIG.buttonId}:focus-visible {
+            outline: 2px solid #71767B;
+            outline-offset: 3px;
+        }
+
+        @media (max-width: 600px) {
+            #${CONFIG.buttonId} {
+                height: 34px;
+                padding: 0 14px;
+                font-size: 12px;
+            }
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            #${CONFIG.buttonId} {
+                transition: none;
+            }
+        }
+    `;
+
+    document.head.appendChild(style);
+
+    // ==============================
+    // 2. 创建按钮
+    // ==============================
+
+    const button = document.createElement('button');
+
+    button.id = CONFIG.buttonId;
+    button.type = 'button';
+
+    button.setAttribute('aria-label', '回到顶部');
+    button.title = '回到顶部 (T / Home)';
+
+    button.innerHTML = `
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M12 19V5"></path>
+            <path d="m5 12 7-7 7 7"></path>
+        </svg>
+        <span>回到顶部</span>
+    `;
+
+    document.body.appendChild(button);
+
+    // ==============================
+    // 3. 获取 X 主信息流
+    // ==============================
+
+    function getPrimaryColumn() {
+        return document.querySelector(
+            '[data-testid="primaryColumn"]'
+        ) || document.querySelector('main[role="main"]');
     }
-    #${BUTTON_ID}.visible {
-      opacity: 1;
-      transform: translateY(0) scale(1);
+
+    // 按照中间信息流水平居中
+    function updatePosition() {
+        const column = getPrimaryColumn();
+
+        if (!column) return;
+
+        const rect = column.getBoundingClientRect();
+
+        if (rect.width > 0) {
+            button.style.left =
+                `${rect.left + rect.width / 2}px`;
+        }
     }
-    #${BUTTON_ID}:hover {
-      box-shadow: 0 12px 28px rgba(0,0,0,0.3);
-      transform: translateY(-2px) scale(1.02);
+
+    // ==============================
+    // 4. 获取滚动位置
+    // ==============================
+
+    function getScrollPosition() {
+        const column = getPrimaryColumn();
+
+        let position = Math.max(
+            window.scrollY || 0,
+            document.documentElement.scrollTop || 0,
+            document.body.scrollTop || 0
+        );
+
+        let element = column;
+
+        while (element && element !== document.body) {
+            if (element.scrollHeight > element.clientHeight + 1) {
+                const overflow = getComputedStyle(element).overflowY;
+
+                if (overflow === 'auto' || overflow === 'scroll') {
+                    position = Math.max(position, element.scrollTop);
+                }
+            }
+
+            element = element.parentElement;
+        }
+
+        return position;
     }
-    #${BUTTON_ID}.hidden-for-input {
-      opacity: 0.4;
+
+    // ==============================
+    // 5. 更新按钮显示状态
+    // ==============================
+
+    function updateVisibility() {
+        const visible =
+            getScrollPosition() > CONFIG.threshold;
+
+        button.classList.toggle('visible', visible);
     }
-    /* small screens */
-    @media (max-width:480px){
-      #${BUTTON_ID} { right: 12px; bottom: 20px; width:42px; height:42px; font-size:18px; }
+
+    let ticking = false;
+
+    function onScroll() {
+        if (ticking) return;
+
+        ticking = true;
+
+        requestAnimationFrame(() => {
+            updateVisibility();
+            updatePosition();
+            ticking = false;
+        });
     }
-  `
-  function injectStyle(cssText) {
-    const s = document.createElement('style')
-    s.setAttribute('type', 'text/css')
-    s.textContent = cssText
-    document.head.appendChild(s)
-  }
-  function createButton() {
-    const existBtn = document.getElementById(BUTTON_ID)
-    if (existBtn)
-      return existBtn
-    const btn = document.createElement('div')
-    btn.id = BUTTON_ID
-    btn.setAttribute('role', 'button')
-    btn.setAttribute('aria-label', '回到顶部 (按 T)')
-    btn.title = '回到顶部 (按 T)'
-    btn.innerHTML = '↑'
-    btn.addEventListener('click', scrollToTop)
-    document.body.appendChild(btn)
-    return btn
-  }
-  function scrollToTop() {
-    window.scrollTo({ top: 0, behavior: 'smooth' })
-  }
-  function shouldShowButton() {
-    return window.scrollY > SCROLL_THRESHOLD
-  }
-  function updateButtonVisibility(btn) {
-    if (shouldShowButton())
-      btn.classList.add('visible')
-    else btn.classList.remove('visible')
-  }
-  function isTypingInInput() {
-    const active = document.activeElement
-    if (!active)
-      return false
-    const tag = active.tagName.toLowerCase()
-    return tag === 'input' || tag === 'textarea' || active.isContentEditable
-  }
-  function setupKeyboardShortcuts(_btn) {
-    window.addEventListener('keydown', (e) => {
-      if ((e.key === 't' || e.key === 'T') && !isTypingInInput()) {
-        e.preventDefault()
-        scrollToTop()
-      }
-    })
-  }
-  function init() {
-    injectStyle(style)
-    let btn = createButton()
-    updateButtonVisibility(btn)
-    let ticking = false
-    window.addEventListener('scroll', () => {
-      if (!ticking) {
-        window.requestAnimationFrame(() => {
-          updateButtonVisibility(btn)
-          ticking = false
-        })
-        ticking = true
-      }
-    }, { passive: true })
-    document.addEventListener('focusin', () => {
-      btn.classList.toggle('hidden-for-input', isTypingInInput())
-    })
-    document.addEventListener('focusout', () => {
-      btn.classList.toggle('hidden-for-input', isTypingInInput())
-    })
-    setupKeyboardShortcuts()
-    const mo = new MutationObserver(() => {
-      if (!document.getElementById(BUTTON_ID)) {
-        btn = createButton()
-        setupKeyboardShortcuts()
-      }
-    })
-    mo.observe(document.documentElement || document.body, { childList: true, subtree: true })
-  }
-  if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', init)
-  }
-  else {
-    init()
-  }
-})()
+
+    // ==============================
+    // 6. 回到顶部
+    // ==============================
+
+    function scrollToTop() {
+        const column = getPrimaryColumn();
+
+        window.scrollTo({
+            top: 0,
+            behavior: 'smooth'
+        });
+
+        document.documentElement.scrollTo({
+            top: 0,
+            behavior: 'smooth'
+        });
+
+        // 兼容内部滚动容器
+        let element = column;
+
+        while (element && element !== document.body) {
+            if (element.scrollHeight > element.clientHeight + 1) {
+                const overflow = getComputedStyle(element).overflowY;
+
+                if (overflow === 'auto' || overflow === 'scroll') {
+                    element.scrollTo({
+                        top: 0,
+                        behavior: 'smooth'
+                    });
+                }
+            }
+
+            element = element.parentElement;
+        }
+    }
+
+    button.addEventListener('click', scrollToTop);
+
+    // ==============================
+    // 7. 快捷键
+    // ==============================
+
+    function isTyping() {
+        const active = document.activeElement;
+
+        if (!active) return false;
+
+        return (
+            active.matches('input, textarea, select') ||
+            active.isContentEditable ||
+            !!active.closest('[contenteditable="true"]')
+        );
+    }
+
+    document.addEventListener('keydown', (event) => {
+        if (event.defaultPrevented || event.repeat) return;
+
+        if (
+            event.ctrlKey ||
+            event.metaKey ||
+            event.altKey ||
+            event.shiftKey
+        ) return;
+
+        if (isTyping()) return;
+
+        if (
+            event.key === 't' ||
+            event.key === 'T' ||
+            event.key === 'Home'
+        ) {
+            if (getScrollPosition() <= 0) return;
+
+            event.preventDefault();
+            scrollToTop();
+        }
+    });
+
+    // ==============================
+    // 8. 页面滚动监听
+    // ==============================
+
+    window.addEventListener('scroll', onScroll, {
+        passive: true
+    });
+
+    document.addEventListener('scroll', onScroll, {
+        passive: true,
+        capture: true
+    });
+
+    window.addEventListener('resize', onScroll, {
+        passive: true
+    });
+
+    // ==============================
+    // 9. 监听 X SPA 页面变化
+    // ==============================
+
+    const observer = new MutationObserver(() => {
+        updatePosition();
+        updateVisibility();
+    });
+
+    observer.observe(document.body, {
+        childList: true,
+        subtree: true
+    });
+
+    // ==============================
+    // 10. 初始化
+    // ==============================
+
+    updatePosition();
+    updateVisibility();
+
+})();
